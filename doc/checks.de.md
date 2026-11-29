@@ -265,9 +265,10 @@ ist beides gesetzt, gilt das Schlimmere).
 
 `immutable=1` nimmt keine Sperren. Beginnt der Eigentümer genau während des Lesens zu schreiben,
 könnte der Lesevorgang zerreißen. Skopos vergleicht deshalb Inode, Größe, Änderungszeit und
-`-wal`-Existenz vor und nach dem Lesen; bei einer Änderung liest es einmal neu, danach ist das
-Ergebnis `unknown` (`database changed while it was being read`), nie ein Wert aus einer
-bewegten Datei.
+`-wal`-Existenz vor und nach dem Lesen; bei einer Änderung liest es bis zu dreimal neu, nach
+Pausen von 0,25, 1 und 2 Sekunden, weil ein Eigentümer, der Zeile für Zeile committet, die
+Datei eine Weile in Bewegung hält. Danach ist das Ergebnis `unknown`
+(`database changed while it was being read`), nie ein Wert aus einer bewegten Datei.
 
 **Ergebnisform:** genau eine Zeile mit genau einer Spalte (oder der Spalte `column`). Keine Zeile,
 mehrere Zeilen, mehrere Spalten ohne `column`, Text oder BLOB statt einer Zahl: `unknown` mit

@@ -271,9 +271,10 @@ the worse one wins).
 
 `immutable=1` takes no locks. If the owner starts writing exactly while reading is
 happening, the read could tear. Skopos therefore compares inode, size, modification
-time and `-wal` existence before and after the read; on a change it reads once more,
-after that the result is `unknown` (`database changed while it was being read`), never
-a value from a file in motion.
+time and `-wal` existence before and after the read; on a change it reads again up to three
+times, after pauses of 0.25, 1 and 2 seconds, because an owner that commits row by row
+keeps the file moving for a while. After that the result is `unknown`
+(`database changed while it was being read`), never a value from a file in motion.
 
 **Result shape:** exactly one row with exactly one column (or the column `column`). No
 row, several rows, several columns without `column`, text or a BLOB instead of a

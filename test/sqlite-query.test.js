@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { validateConfig } from '../lib/config.js';
 import { CHECKS } from '../lib/checks/index.js';
 import check from '../lib/checks/sqlite-query.js';
-import { checkQuery, openReadOnly, ReadError, withReadOnly } from '../lib/sqlite-read.js';
+import { checkQuery, openReadOnly, ReadError, RETRY_PAUSES_MS, withReadOnly } from '../lib/sqlite-read.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'skopos-sq-'));
 process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
@@ -341,26 +341,40 @@ test('open: with -wal (a second process keeps the database open in WAL mode) the
   }
 });
 
-test('immutable read: a file that changes while it is read is retried once, then reported', () => {
+test('immutable read: a file that changes while it is read is retried after pauses, then reported', () => {
   const database = makeDb(...ITEMS);
   const touch = (n) => utimesSync(database, new Date(), new Date(Date.now() + n * 10000));
   let calls = 0;
+  const slept = [];
+  const sleep = (ms) => slept.push(ms);
   const first = withReadOnly(database, (db) => {
     calls += 1;
-    if (calls === 1) touch(1); // the file moved during the first read
+    if (calls <= 2) touch(calls); // the file moved during the first two reads
     return db.prepare('SELECT SUM(qty) AS s FROM items').get().s;
-  });
-  assert.deepEqual([first.result, first.mode, calls], [12, 'immutable', 2]);
+  }, { sleep });
+  assert.deepEqual([first.result, first.mode, calls, slept], [12, 'immutable', 3, [250, 1000]]);
   calls = 0;
+  slept.length = 0;
   assert.throws(
     () => withReadOnly(database, () => {
       calls += 1;
-      touch(calls + 1);
+      touch(calls + 10); // offsets not used above, so the mtime really differs
       return 1;
-    }),
+    }, { sleep }),
     (e) => e instanceof ReadError && /changed while it was being read/.test(e.message),
   );
-  assert.equal(calls, 2);
+  assert.deepEqual([calls, slept], [4, [...RETRY_PAUSES_MS]]);
+});
+
+test('immutable read: the default pause really waits before the retry', () => {
+  const database = makeDb(...ITEMS);
+  const times = [];
+  withReadOnly(database, () => {
+    times.push(performance.now());
+    if (times.length === 1) utimesSync(database, new Date(), new Date(Date.now() + 50000));
+  });
+  assert.equal(times.length, 2);
+  assert.ok(times[1] - times[0] >= RETRY_PAUSES_MS[0] - 10);
 });
 
 test('immutable read: an error from a file that moved is retried, a stable file passes the error on', () => {
