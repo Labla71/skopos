@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { validateConfig } from '../lib/config.js';
 import { CHECKS } from '../lib/checks/index.js';
 import { createJournalCheck, parseEntries } from '../lib/checks/journal.js';
-import { createFailedUnitsCheck, parseFailed } from '../lib/checks/failed-units.js';
+import { createFailedUnitsCheck, describeUnits, parseFailed, parseShow } from '../lib/checks/failed-units.js';
 
 // All sources are injected: no test runs journalctl or systemctl.
 const ok = (stdout, extra = {}) => ({ code: 0, stdout, stderr: '', timedOut: false, aborted: false, ...extra });
@@ -140,7 +140,8 @@ test('journal: config validation', () => {
 });
 
 // ---------- failed-units ----------
-const failed = (res, params = {}) => createFailedUnitsCheck({ list: async () => res }).measure(params, {});
+const noShow = async () => ({ code: 1, stdout: '', stderr: 'no details', timedOut: false });
+const failed = (res, params = {}, show = noShow) => createFailedUnitsCheck({ list: async () => res, show }).measure(params, {});
 
 test('failed-units: counts failed units and names them; none is a measured 0', async () => {
   const text = 'a.service loaded failed failed A\nb.timer   loaded failed failed B\n';
@@ -165,9 +166,30 @@ test('failed-units: long lists are shortened; parseFailed ignores noise', async 
   const many = Array.from({ length: 8 }, (_, i) => `u${i}.service loaded failed failed x`).join('\n');
   const [r] = await failed(ok(many));
   assert.equal(r.value, 8);
-  assert.match(r.reason, /…$/);
+  assert.match(r.reason, /\+3 more/);
   assert.deepEqual(parseFailed('\n  \n● x.service loaded failed\n'), ['x.service']);
   assert.ok(CHECKS['failed-units'].validate({ ignore: ['a b'] }).length);
+});
+
+test('failed-units: reason names unit, result, since, and what to do (one unit)', async () => {
+  const showText = 'Id=a.service\nResult=timeout\nStateChangeTimestamp=Fri 2026-12-12 03:51:10 CET\n';
+  const [r] = await failed(ok('a.service loaded failed failed A\n'), {}, async () => ok(showText));
+  assert.equal(r.status, 'warn');
+  assert.match(r.reason, /^systemd unit failed: a\.service \(timeout, since 2026-12-12 03:51:10 CET\)\./);
+  assert.match(r.reason, /systemctl status a\.service/);
+  assert.match(r.reason, /systemctl reset-failed a\.service/);
+});
+
+test('failed-units: several units get their own result; a failing `show` still names the units', async () => {
+  const list = 'a.service loaded failed failed A\nb.timer loaded failed failed B\n';
+  const showText = 'Id=a.service\nResult=exit-code\nStateChangeTimestamp=\n\nId=b.timer\nResult=timeout\nStateChangeTimestamp=Sat 2026-12-13 01:00:00 CET\n';
+  const [r] = await failed(ok(list), {}, async () => ok(showText));
+  assert.match(r.reason, /a\.service \(exit-code\), b\.timer \(timeout, since 2026-12-13 01:00:00 CET\)/);
+  const [n] = await failed(ok(list));
+  assert.equal(n.value, 2);
+  assert.match(n.reason, /a\.service, b\.timer/);
+  assert.equal(parseShow('').size, 0);
+  assert.match(describeUnits(['x.service']), /^systemd unit failed: x\.service\./);
 });
 
 // --- user-unit-failures ---------------------------------------------------------------------

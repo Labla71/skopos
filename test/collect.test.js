@@ -160,6 +160,14 @@ test('N runs not ok -> exactly one problem event with a snapshot of the problem'
   assert.match(ev.summary, /example-host memory\.ram: problem confirmed/);
 });
 
+test('summary names the check and the reason, so `failed.failed` is readable', async () => {
+  const { summarize } = await import('../lib/collect/machine.js');
+  const base = { type: 'problem', host: 'example-host', kind: 'check', code: 'check_problem', severity: 'crit', count: 2, first_seen: 'T' };
+  const s = summarize({ ...base, check: 'failed-units', key: 'failed.failed', last: { reason: 'systemd unit failed: a.service (timeout)' } });
+  assert.match(s, /^example-host failed-units\/failed\.failed: problem confirmed .*: systemd unit failed: a\.service \(timeout\)$/);
+  assert.match(summarize({ ...base, check: 'memory', key: 'memory.ram' }), /^example-host memory\.ram: problem confirmed/);
+});
+
 test('runs count, not polls: two runs in one poll confirm', async () => {
   const e = env();
   await poll(e, 11, { 'example-host': res(report({ runs: [bad(5, 'memory.ram', 'warn'), bad(10, 'memory.ram', 'warn')] })) });

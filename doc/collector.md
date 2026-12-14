@@ -180,7 +180,7 @@ An event is a snapshot at the time of the change, not of delivery (`event_versio
   "confirmed": true, "severity": "crit",
   "first_seen": "2026-01-05T10:00:00.050Z", "last_seen": "2026-01-05T10:05:00.050Z", "count": 2, "confirm_after": 2,
   "last": { "status": "crit", "value": 91.5, "unit": "%", "reason": "…", "time": "2026-01-05T10:05:00.050Z" },
-  "summary": "example-host memory.ram: problem confirmed (crit, 2 observations since …)"
+  "summary": "example-host memory.ram: problem confirmed (crit, 2 observations since …): <reason of the last run>"
 }
 ```
 

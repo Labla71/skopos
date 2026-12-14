@@ -149,7 +149,7 @@ fehlgeschlagener Timer-Job erscheint hier; eine schlicht gestoppte Unit nicht �
 `systemd` mit expliziter Unit-Liste. `systemctl` nicht lauffähig: `unknown`, nie `0`.
 
 Parameter (optional): `ignore` (Unit-Namen, die bekanntermaßen fehlschlagen dürfen), `severity`
-(`warn` — Vorgabe — oder `crit`). Der `reason` nennt bis zu fünf Units.
+(`warn` — Vorgabe — oder `crit`). Der `reason` nennt bis zu fünf Units mit Ergebnis (`timeout`, `exit-code`, …) und Zeitpunkt des Ausfalls (aus `systemctl show`; ohne diese Angaben nennt er trotzdem die Units), einen Hinweis zur Bedeutung und die Befehle zum Nachsehen (`systemctl status`) und Aufräumen (`systemctl reset-failed`).
 
 ## user-unit-failures
 

@@ -150,7 +150,7 @@ failed timer job shows up here; a plainly stopped unit does not — that is what
 `0`.
 
 Parameters (optional): `ignore` (unit names known to be allowed to fail), `severity`
-(`warn` — default — or `crit`). The `reason` names up to five units.
+(`warn` — default — or `crit`). The `reason` names up to five units with the result (`timeout`, `exit-code`, …) and the time of the failure (from `systemctl show`; without these details it still names the units), a note on what it means, and the commands to look (`systemctl status`) and to tidy up (`systemctl reset-failed`).
 
 ## user-unit-failures
 
